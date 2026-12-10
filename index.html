@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RP City | جامعه بازیکنان و چت آنلاین</title>
+    
+    <!-- بارگذاری فونت فارسی وزیرمتن -->
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    
+    <!-- بارگذاری آیکون‌های FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- بارگذاری Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Vazirmatn', 'sans-serif'],
+                    },
+                    colors: {
+                        rpDark: '#0b0e14',
+                        rpCard: '#151a24',
+                        rpBorder: '#232b3a',
+                        rpAccent: '#6366f1',
+                        rpAccentHover: '#4f46e5',
+                        rpNeon: '#06b6d4'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* اسکرول‌بار سفارشی برای بخش چت و صفحه */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0e14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a3447;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6366f1;
+        }
+        /* انیمیشن نرم برای ورود المان‌ها */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-rpDark text-slate-100 font-sans min-h-screen flex flex-col selection:bg-rpAccent selection:text-white">
+
+    <!-- سیستم نمایش پیام (جایگزین alert استاندارد) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+    <!-- صفحه بارگذاری اولیه هنگام بررسی وضعیت ورود کاربر -->
+    <div id="loading-screen" class="fixed inset-0 bg-rpDark z-50 flex flex-col items-center justify-center gap-4">
+        <div class="w-14 h-14 border-4 border-rpAccent border-t-transparent rounded-full animate-spin"></div>
+        <p class="text-slate-400 text-sm font-medium animate-pulse">در حال اتصال به سرورهای RP City...</p>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ۱. پنل قفل ورود و ثبت‌نام (تا قبل از ورود کاربر، کل سایت قفل است)   -->
+    <!-- ===================================================================== -->
+    <div id="auth-gate" class="hidden fixed inset-0 z-40 bg-rpDark/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="w-full max-w-md bg-rpCard border border-rpBorder rounded-2xl shadow-2xl overflow-hidden animate-fade-in">
+            
+            <!-- هدر پنل ورود/ثبت‌نام -->
+            <div class="bg-gradient-to-l from-indigo-600/20 via-purple-600/20 to-cyan-600/20 p-6 text-center border-b border-rpBorder">
+                <div class="w-16 h-16 mx-auto bg-gradient-to-tr from-rpAccent to-rpNeon rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-3">
+                    <i class="fa-solid fa-city text-3xl text-white"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold tracking-tight text-white">RP CITY <span class="text-rpNeon">HUB</span></h1>
+                <p class="text-xs text-slate-400 mt-1">برای ورود به انجمن شهروندان و چت آنلاین، وارد حساب خود شوید</p>
+            </div>
+
+            <!-- تب‌های جابجایی بین ورود و ثبت‌نام -->
+            <div class="grid grid-cols-2 border-b border-rpBorder bg-rpDark/50">
+                <button id="tab-login-btn" type="button" class="py-3.5 text-sm font-bold text-white border-b-2 border-rpAccent bg-rpCard/50 transition-all">
+                    <i class="fa-solid fa-right-to-bracket ml-1.5 text-rpAccent"></i>ورود به حساب
+                </button>
+                <button id="tab-register-btn" type="button" class="py-3.5 text-sm font-medium text-slate-400 hover:text-white border-b-2 border-transparent transition-all">
+                    <i class="fa-solid fa-user-plus ml-1.5"></i>ثبت‌نام شهروند جدید
+                </button>
+            </div>
+
+            <!-- فرم ورود (Login) -->
+            <form id="login-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">یوزرنیم (نام کاربری) یا ایمیل</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <input type="text" id="login-identifier" required placeholder="مثال: Ali_RP یا ali@gmail.com"
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpAccent focus:ring-1 focus:ring-rpAccent transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">رمز عبور</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="login-password" required placeholder="••••••••"
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpAccent focus:ring-1 focus:ring-rpAccent transition">
+                    </div>
+                </div>
+
+                <button type="submit" id="login-submit-btn"
+                    class="w-full py-3.5 px-4 bg-gradient-to-l from-rpAccent to-indigo-500 hover:from-rpAccentHover hover:to-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/25 transition-all flex items-center justify-center gap-2 mt-2">
+                    <span>ورود به RP City</span>
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+
+                <p class="text-center text-xs text-slate-400 pt-2">
+                    هنوز اکانت نداری؟ 
+                    <button type="button" id="switch-to-register" class="text-rpNeon hover:underline font-bold">همین الان ثبت‌نام کن</button>
+                </p>
+            </form>
+
+            <!-- فرم ثبت‌نام (Register) -->
+            <form id="register-form" class="hidden p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">یوزرنیم (نام کاربری شما در سایت و بازی)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                            <i class="fa-solid fa-gamepad"></i>
+                        </span>
+                        <input type="text" id="reg-username" required minlength="3" maxlength="20" placeholder="فقط حروف انگلیسی، عدد یا _ (مثال: Amir_King)"
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpNeon focus:ring-1 focus:ring-rpNeon transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">ایمیل معتبر</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                            <i class="fa-solid fa-envelope"></i>
+                        </span>
+                        <input type="email" id="reg-email" required placeholder="example@gmail.com"
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpNeon focus:ring-1 focus:ring-rpNeon transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">رمز عبور (حداقل ۶ کاراکتر)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400">
+                            <i class="fa-solid fa-key"></i>
+                        </span>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="حداقل ۶ کاراکتر وارد کنید"
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpNeon focus:ring-1 focus:ring-rpNeon transition">
+                    </div>
+                </div>
+
+                <button type="submit" id="register-submit-btn"
+                    class="w-full py-3.5 px-4 bg-gradient-to-l from-cyan-600 to-rpNeon hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-extrabold rounded-xl shadow-lg shadow-cyan-500/25 transition-all flex items-center justify-center gap-2 mt-2">
+                    <i class="fa-solid fa-user-check"></i>
+                    <span>ساخت اکانت و ورود به سایت</span>
+                </button>
+
+                <p class="text-center text-xs text-slate-400 pt-2">
+                    قبلاً ثبت‌نام کردی؟ 
+                    <button type="button" id="switch-to-login" class="text-rpAccent hover:underline font-bold">وارد شو</button>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ۲. محتوای اصلی سایت (فقط پس از احراز هویت موفق نمایش داده می‌شود)    -->
+    <!-- ===================================================================== -->
+    <div id="main-app" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto">
+        
+        <!-- نوار بالای سایت (Navbar) -->
+        <header class="sticky top-0 z-30 bg-rpCard/90 backdrop-blur-md border-b border-rpBorder px-4 py-3">
+            <div class="flex items-center justify-between gap-3">
+                <!-- لوگو و عنوان -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-tr from-rpAccent to-rpNeon rounded-xl flex items-center justify-center shadow-md">
+                        <i class="fa-solid fa-city text-lg text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold text-white leading-tight">RP CITY</h1>
+                        <span class="text-[11px] text-emerald-400 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                            سرور انجمن آنلاین است
+                        </span>
+                    </div>
+                </div>
+
+                <!-- اطلاعات کاربر و دکمه خروج -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="bg-rpDark border border-rpBorder px-3 py-1.5 rounded-xl flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-rpAccent flex items-center justify-center font-bold text-xs">
+                            <i class="fa-solid fa-user-astronaut"></i>
+                        </div>
+                        <span id="current-username-display" class="text-xs sm:text-sm font-bold text-slate-200 max-w-[110px] sm:max-w-[160px] truncate">
+                            شهروند
+                        </span>
+                    </div>
+
+                    <button id="logout-btn" title="خروج از حساب کاربری"
+                        class="p-2.5 sm:px-3.5 sm:py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span class="hidden sm:inline">خروج</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- تب‌های جابجایی سریع در نسخه موبایل -->
+            <div class="grid grid-cols-2 gap-2 mt-3 lg:hidden">
+                <button id="mobile-tab-posts" class="py-2 px-3 rounded-xl bg-rpAccent text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-newspaper"></i>
+                    پست‌های RP City
+                </button>
+                <button id="mobile-tab-chat" class="py-2 px-3 rounded-xl bg-rpDark text-slate-400 border border-rpBorder text-xs font-bold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-comments"></i>
+                    چت آنلاین شهروندان
+                </button>
+            </div>
+        </header>
+
+        <!-- بدنه اصلی دو ستونه (پست‌ها در راست + چت زنده در چپ) -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 p-4">
+            
+            <!-- ستون اول: پست‌های بازی RP City و لایک (۷ ستون در دسکتاپ) -->
+            <section id="posts-section" class="lg:col-span-7 flex flex-col gap-4">
+                
+                <!-- باکس ارسال پست جدید -->
+                <div class="bg-rpCard border border-rpBorder rounded-2xl p-4 shadow-lg">
+                    <div class="flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-pen-to-square text-rpNeon"></i>
+                        <h2 class="text-sm font-bold text-white">اشتراک‌گذاری پست جدید در RP City</h2>
+                    </div>
+                    <form id="create-post-form" class="space-y-3">
+                        <textarea id="post-content-input" rows="3" required maxlength="500"
+                            placeholder="اتفاقات جالب امروز در شهر، خرید و فروش ماشین/خانه، عضوگیری گنگ یا هر چیز دیگه‌ای رو بنویس..."
+                            class="w-full bg-rpDark border border-rpBorder rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpAccent resize-none transition"></textarea>
+                        
+                        <div class="flex items-center justify-between gap-2">
+                            <select id="post-category-input" class="bg-rpDark border border-rpBorder text-slate-300 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-rpAccent">
+                                <option value="عمومی">🏙️ گفتگوی عمومی</option>
+                                <option value="خرید و فروش">💰 خرید و فروش آیتم</option>
+                                <option value="گنگ و مافیا">🔫 گنگ و مافیا</option>
+                                <option value="دپارتمان پلیس">🚓 اخبار پلیس و دولت</option>
+                            </select>
+
+                            <button type="submit" id="submit-post-btn"
+                                class="px-5 py-2.5 bg-rpAccent hover:bg-rpAccentHover text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-indigo-500/20 transition flex items-center gap-2">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                <span>انتشار پست</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- لیست پست‌های کاربران -->
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-sm font-bold text-slate-300 flex items-center gap-2">
+                        <i class="fa-solid fa-fire text-amber-400"></i>
+                        جدیدترین پست‌های بازیکنان
+                    </h3>
+                    <span id="posts-count-badge" class="text-xs bg-rpCard border border-rpBorder px-2.5 py-1 rounded-lg text-slate-400">0 پست</span>
+                </div>
+
+                <div id="posts-feed-container" class="space-y-3 pb-6">
+                    <!-- پست‌ها به صورت زنده اینجا رندر می‌شوند -->
+                    <div class="text-center py-10 text-slate-500 text-sm bg-rpCard/50 rounded-2xl border border-rpBorder/50">
+                        در حال دریافت پست‌های شهروندان...
+                    </div>
+                </div>
+            </section>
+
+            <!-- ستون دوم: چت آنلاین همگانی (۵ ستون در دسکتاپ) -->
+            <section id="chat-section" class="hidden lg:flex lg:col-span-5 flex-col bg-rpCard border border-rpBorder rounded-2xl shadow-lg h-[calc(100vh-110px)] sticky top-20 overflow-hidden">
+                
+                <!-- هدر باکس چت -->
+                <div class="p-3.5 border-b border-rpBorder bg-rpDark/40 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-cyan-500/15 text-rpNeon flex items-center justify-center">
+                            <i class="fa-solid fa-comments"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white">چت آنلاین همگانی</h2>
+                            <p class="text-[11px] text-slate-400">گفتگوی زنده با بازیکنان آنلاین RP City</p>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-bold border border-emerald-500/20">
+                        زنده (Live)
+                    </span>
+                </div>
+
+                <!-- محل نمایش پیام‌های چت -->
+                <div id="chat-messages-container" class="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col">
+                    <div class="text-center text-xs text-slate-500 my-auto">
+                        در حال اتصال به چت آنلاین...
+                    </div>
+                </div>
+
+                <!-- فرم ارسال پیام چت -->
+                <form id="chat-form" class="p-3 border-t border-rpBorder bg-rpDark/60 flex items-center gap-2">
+                    <input type="text" id="chat-message-input" required maxlength="300" autocomplete="off"
+                        placeholder="پیام خود را بنویسید..."
+                        class="flex-1 bg-rpCard border border-rpBorder rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rpNeon transition">
+                    
+                    <button type="submit" id="send-chat-btn"
+                        class="p-3 bg-rpNeon hover:bg-cyan-400 text-slate-950 font-bold rounded-xl shadow-md shadow-cyan-500/20 transition flex items-center justify-center">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ۳. اسکریپت اتصال به Firebase (ذخیره دائمی کاربران، پست‌ها و چت)     -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            signInWithCustomToken,
+            onAuthStateChanged, 
+        
